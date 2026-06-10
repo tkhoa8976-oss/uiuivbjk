@@ -1,0 +1,1015 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>AI Video Pipeline</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg: #0a0a0f;
+      --surface: #13131a;
+      --surface2: #1c1c26;
+      --border: #252530;
+      --border2: #2e2e3e;
+      --accent: #6c63ff;
+      --accent2: #ff6584;
+      --text: #e2e2f0;
+      --muted: #6b6b80;
+      --muted2: #44444f;
+      --green: #4ade80;
+      --green-bg: #0d1f14;
+      --green-border: #1a3d26;
+      --red: #f87171;
+      --red-bg: #1f0d0d;
+      --red-border: #3d1a1a;
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      padding: 32px 16px;
+    }
+
+    .container {
+      width: 100%;
+      max-width: 1000px;
+      margin: 0 auto;
+    }
+
+    /* ── Header ── */
+    .header {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      margin-bottom: 32px;
+    }
+    .logo {
+      width: 42px; height: 42px;
+      background: linear-gradient(135deg, var(--accent), var(--accent2));
+      border-radius: 12px;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 20px;
+    }
+    .header-text h1 { font-size: 20px; font-weight: 700; color: #fff; }
+    .header-text p  { font-size: 12px; color: var(--muted); margin-top: 2px; }
+
+    /* ── Tabs ── */
+    .tabs {
+      display: flex;
+      gap: 4px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 5px;
+      margin-bottom: 24px;
+      width: fit-content;
+    }
+    .tab {
+      padding: 8px 18px;
+      border-radius: 8px;
+      font-size: 13px;
+      font-weight: 500;
+      cursor: pointer;
+      color: var(--muted);
+      border: none;
+      background: transparent;
+      transition: all 0.18s;
+    }
+    .tab:hover { color: var(--text); }
+    .tab.active {
+      background: var(--surface2);
+      color: #fff;
+      box-shadow: 0 1px 4px rgba(0,0,0,0.4);
+    }
+
+    /* ── Panel ── */
+    .panel { display: none; }
+    .panel.active { display: block; }
+
+    /* ── Process panel ── */
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 32px;
+      max-width: 560px;
+    }
+
+    .card label {
+      display: block;
+      font-size: 11px;
+      color: var(--muted);
+      margin-bottom: 8px;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+    }
+    /* ── Settings section ── */
+    .settings-section {
+      margin-bottom: 20px;
+    }
+    .settings-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+      margin-bottom: 12px;
+    }
+    @media (max-width: 480px) { .settings-grid { grid-template-columns: 1fr; } }
+
+    .setting-block label {
+      display: block;
+      font-size: 11px;
+      color: var(--muted);
+      margin-bottom: 6px;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+    }
+    .setting-block select,
+    .setting-block input[type="text"],
+    .setting-block input[type="password"] {
+      width: 100%;
+      background: var(--bg);
+      border: 1px solid var(--border2);
+      border-radius: 8px;
+      padding: 9px 12px;
+      font-size: 13px;
+      color: var(--text);
+      outline: none;
+      transition: border-color 0.2s;
+    }
+    .setting-block select:focus,
+    .setting-block input:focus { border-color: var(--accent); }
+
+    .gemini-row { display: flex; gap: 6px; align-items: center; }
+    .gemini-row input { flex: 1; }
+    .btn-eye {
+      background: var(--surface2);
+      border: 1px solid var(--border2);
+      border-radius: 8px;
+      padding: 9px 10px;
+      font-size: 13px;
+      cursor: pointer;
+      color: var(--muted);
+      transition: border-color 0.2s;
+      white-space: nowrap;
+    }
+    .btn-eye:hover { border-color: var(--accent); color: var(--text); }
+
+    .gemini-hint {
+      font-size: 11px;
+      color: var(--muted2);
+      margin-top: 5px;
+      line-height: 1.5;
+    }
+    .gemini-hint a { color: var(--accent); text-decoration: none; }
+    .gemini-hint a:hover { text-decoration: underline; }
+
+    .badge-gemini {
+      display: inline-block;
+      background: linear-gradient(90deg, #4285f4, #34a853);
+      color: #fff;
+      font-size: 9px;
+      font-weight: 700;
+      padding: 1px 6px;
+      border-radius: 10px;
+      letter-spacing: 0.05em;
+      margin-left: 4px;
+      vertical-align: middle;
+    }
+    .badge-free {
+      display: inline-block;
+      background: var(--green-border);
+      color: var(--green);
+      font-size: 9px;
+      font-weight: 700;
+      padding: 1px 6px;
+      border-radius: 10px;
+      letter-spacing: 0.05em;
+      margin-left: 4px;
+      vertical-align: middle;
+    }
+    .divider {
+      border: none;
+      border-top: 1px solid var(--border);
+      margin: 20px 0;
+    }
+
+    .input-row { display: flex; gap: 8px; margin-bottom: 16px; }
+    .input-row input {
+      flex: 1;
+      background: var(--bg);
+      border: 1px solid var(--border2);
+      border-radius: 10px;
+      padding: 11px 14px;
+      font-size: 14px;
+      color: var(--text);
+      outline: none;
+      transition: border-color 0.2s;
+    }
+    .input-row input:focus { border-color: var(--accent); }
+    .input-row input::placeholder { color: var(--muted2); }
+
+    .btn-primary {
+      background: var(--accent);
+      color: #fff;
+      border: none;
+      border-radius: 10px;
+      padding: 11px 20px;
+      font-size: 14px;
+      font-weight: 500;
+      cursor: pointer;
+      transition: opacity 0.2s, background 0.2s;
+      white-space: nowrap;
+    }
+    .btn-primary:hover { background: #5a52e0; }
+    .btn-primary:disabled { opacity: 0.35; cursor: not-allowed; }
+
+    /* Progress */
+    #progress-area { display: none; }
+    .progress-header { display: flex; align-items: center; gap: 10px; margin-bottom: 14px; }
+    .spinner {
+      width: 18px; height: 18px;
+      border: 2px solid var(--border2);
+      border-top-color: var(--accent);
+      border-radius: 50%;
+      animation: spin 0.8s linear infinite;
+      flex-shrink: 0;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    #step-text { font-size: 13px; color: var(--muted); }
+    .progress-track {
+      background: var(--border);
+      border-radius: 6px;
+      height: 3px;
+      overflow: hidden;
+      margin-bottom: 20px;
+    }
+    .progress-fill {
+      height: 100%;
+      background: linear-gradient(90deg, var(--accent), var(--accent2));
+      border-radius: 6px;
+      transition: width 0.6s ease;
+      width: 0%;
+    }
+
+    .steps { list-style: none; display: flex; flex-direction: column; gap: 7px; margin-top: 16px; }
+    .steps li {
+      font-size: 12px; color: var(--muted2);
+      display: flex; align-items: center; gap: 8px;
+      transition: color 0.3s;
+    }
+    .steps li.active  { color: var(--text); }
+    .steps li.done-step { color: #4a7a4a; }
+    .step-dot {
+      width: 6px; height: 6px; border-radius: 50%;
+      background: var(--border2); flex-shrink: 0;
+      transition: background 0.3s;
+    }
+    .steps li.active .step-dot  { background: var(--accent); }
+    .steps li.done-step .step-dot { background: #4a7a4a; }
+
+    #done-area { display: none; }
+    .done-box {
+      background: var(--green-bg);
+      border: 1px solid var(--green-border);
+      border-radius: 12px;
+      padding: 18px;
+      display: flex; align-items: center; justify-content: space-between; gap: 12px;
+    }
+    .done-icon {
+      width: 34px; height: 34px;
+      background: var(--green-border);
+      border-radius: 50%;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 16px; flex-shrink: 0;
+    }
+    .done-text { flex: 1; }
+    .done-text strong { display: block; font-size: 13px; color: var(--green); margin-bottom: 2px; }
+    .done-text span   { font-size: 11px; color: #4a7a4a; }
+    .download-btn {
+      background: var(--green-border);
+      color: var(--green);
+      border: 1px solid #2a5d2a;
+      border-radius: 8px;
+      padding: 8px 14px;
+      font-size: 12px;
+      font-weight: 500;
+      cursor: pointer;
+      text-decoration: none;
+      transition: background 0.2s;
+    }
+    .download-btn:hover { background: #1c4a1c; }
+
+    #error-area { display: none; }
+    .error-box {
+      background: var(--red-bg);
+      border: 1px solid var(--red-border);
+      border-radius: 12px;
+      padding: 14px 18px;
+    }
+    .error-box strong { color: var(--red); display: block; margin-bottom: 6px; font-size: 13px; }
+    .error-box pre { font-size: 11px; color: #7a3a3a; white-space: pre-wrap; word-break: break-word; }
+
+    /* ── Trending panel ── */
+    .trending-toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-bottom: 20px;
+      align-items: center;
+    }
+    .source-tabs {
+      display: flex; gap: 4px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 4px;
+    }
+    .src-tab {
+      padding: 6px 14px;
+      border-radius: 7px;
+      font-size: 12px;
+      font-weight: 500;
+      cursor: pointer;
+      color: var(--muted);
+      border: none;
+      background: transparent;
+      transition: all 0.15s;
+    }
+    .src-tab:hover { color: var(--text); }
+    .src-tab.active { background: var(--surface2); color: #fff; }
+
+    .filter-select {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 6px 12px;
+      font-size: 12px;
+      color: var(--text);
+      cursor: pointer;
+      outline: none;
+    }
+
+    .btn-refresh {
+      background: transparent;
+      border: 1px solid var(--border2);
+      border-radius: 8px;
+      padding: 6px 14px;
+      font-size: 12px;
+      color: var(--muted);
+      cursor: pointer;
+      transition: all 0.15s;
+    }
+    .btn-refresh:hover { border-color: var(--accent); color: var(--text); }
+
+    /* API key notice */
+    .api-notice {
+      background: var(--surface);
+      border: 1px solid var(--border2);
+      border-radius: 12px;
+      padding: 20px;
+      margin-bottom: 20px;
+      display: none;
+    }
+    .api-notice.visible { display: block; }
+    .api-notice p { font-size: 13px; color: var(--muted); margin-bottom: 12px; }
+    .api-notice a { color: var(--accent); text-decoration: none; }
+    .api-key-row { display: flex; gap: 8px; }
+    .api-key-row input {
+      flex: 1;
+      background: var(--bg);
+      border: 1px solid var(--border2);
+      border-radius: 8px;
+      padding: 9px 12px;
+      font-size: 13px;
+      color: var(--text);
+      outline: none;
+    }
+    .api-key-row input:focus { border-color: var(--accent); }
+    .btn-save {
+      background: var(--accent);
+      color: #fff;
+      border: none;
+      border-radius: 8px;
+      padding: 9px 16px;
+      font-size: 13px;
+      cursor: pointer;
+    }
+
+    /* Video grid */
+    #trending-loading {
+      display: none;
+      text-align: center;
+      padding: 48px 0;
+      color: var(--muted);
+      font-size: 13px;
+    }
+    #trending-loading .ld-spinner {
+      width: 28px; height: 28px;
+      border: 2px solid var(--border2);
+      border-top-color: var(--accent);
+      border-radius: 50%;
+      animation: spin 0.8s linear infinite;
+      margin: 0 auto 12px;
+    }
+
+    #trending-error {
+      display: none;
+      background: var(--red-bg);
+      border: 1px solid var(--red-border);
+      border-radius: 10px;
+      padding: 14px 18px;
+      font-size: 13px;
+      color: var(--red);
+    }
+
+    .video-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+      gap: 14px;
+    }
+
+    .video-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      overflow: hidden;
+      transition: border-color 0.2s, transform 0.15s;
+      cursor: pointer;
+    }
+    .video-card:hover {
+      border-color: var(--accent);
+      transform: translateY(-2px);
+    }
+
+    .thumb-wrap {
+      position: relative;
+      aspect-ratio: 16/9;
+      background: var(--surface2);
+      overflow: hidden;
+    }
+    .thumb-wrap img {
+      width: 100%; height: 100%;
+      object-fit: cover;
+      display: block;
+    }
+    .thumb-duration {
+      position: absolute;
+      bottom: 6px; right: 6px;
+      background: rgba(0,0,0,0.8);
+      color: #fff;
+      font-size: 10px;
+      padding: 2px 6px;
+      border-radius: 4px;
+      font-weight: 500;
+    }
+    .thumb-source {
+      position: absolute;
+      top: 6px; left: 6px;
+      font-size: 9px;
+      padding: 2px 7px;
+      border-radius: 10px;
+      font-weight: 600;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+    }
+    .source-youtube { background: #ff0000; color: #fff; }
+    .source-reddit  { background: #ff4500; color: #fff; }
+
+    .video-info { padding: 12px; }
+    .video-title {
+      font-size: 12px;
+      font-weight: 500;
+      color: var(--text);
+      line-height: 1.45;
+      margin-bottom: 6px;
+      display: -webkit-box;
+      -webkit-line-clamp: 2;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+    }
+    .video-meta {
+      font-size: 11px;
+      color: var(--muted);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .video-channel { max-width: 55%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+    .process-btn {
+      display: block;
+      width: 100%;
+      margin-top: 10px;
+      background: var(--accent);
+      color: #fff;
+      border: none;
+      border-radius: 7px;
+      padding: 8px;
+      font-size: 12px;
+      font-weight: 500;
+      cursor: pointer;
+      transition: background 0.15s;
+    }
+    .process-btn:hover { background: #5a52e0; }
+
+    /* Empty state */
+    .empty-state {
+      text-align: center;
+      padding: 60px 20px;
+      color: var(--muted);
+    }
+    .empty-state .es-icon { font-size: 40px; margin-bottom: 12px; }
+    .empty-state p { font-size: 13px; }
+  </style>
+</head>
+<body>
+  <div class="container">
+
+    <div class="header">
+      <div class="logo">🎬</div>
+      <div class="header-text">
+        <h1>AI Video Pipeline</h1>
+        <p>YouTube → Whisper → gTTS tiếng Việt → Subtitle TikTok 9:16</p>
+      </div>
+    </div>
+
+    <!-- Tabs -->
+    <div class="tabs">
+      <button class="tab active" onclick="switchTab('process')">⚙️ Xử lý video</button>
+      <button class="tab" onclick="switchTab('trending')">🔥 Tìm Trending</button>
+    </div>
+
+    <!-- ════ PANEL: XỬ LÝ ════ -->
+    <div id="panel-process" class="panel active">
+      <div class="card">
+
+        <!-- URL input -->
+        <label for="url-input">URL video YouTube</label>
+        <div class="input-row">
+          <input
+            type="text"
+            id="url-input"
+            placeholder="https://www.youtube.com/watch?v=..."
+            onkeydown="if(event.key==='Enter') startJob()"
+          >
+          <button id="start-btn" class="btn-primary" onclick="startJob()">Bắt đầu</button>
+        </div>
+
+        <hr class="divider">
+
+        <!-- Settings -->
+        <div class="settings-section">
+          <div class="settings-grid">
+
+            <!-- Chọn giọng -->
+            <div class="setting-block">
+              <label>🎙 Giọng đọc <span class="badge-free">MIỄN PHÍ</span></label>
+              <select id="voice-select">
+                <option value="" disabled>Đang tải...</option>
+              </select>
+            </div>
+
+            <!-- Gemini key -->
+            <div class="setting-block">
+              <label>✨ Gemini API Key <span class="badge-gemini">GEMINI</span></label>
+              <div class="gemini-row">
+                <input type="password" id="gemini-key-input" placeholder="AIzaSy... (tuỳ chọn)" />
+                <button class="btn-eye" onclick="toggleGeminiKey()" title="Hiện/ẩn key">👁</button>
+              </div>
+              <p class="gemini-hint">
+                Có key → dịch ngữ cảnh tự nhiên hơn.<br>
+                Lấy miễn phí tại <a href="https://aistudio.google.com/app/apikey" target="_blank">Google AI Studio</a>.
+              </p>
+            </div>
+          </div>
+        </div>
+
+        <hr class="divider">
+
+        <!-- Progress -->
+        <div id="progress-area">
+          <div class="progress-header">
+            <div class="spinner"></div>
+            <span id="step-text">Đang khởi động...</span>
+          </div>
+          <div class="progress-track">
+            <div class="progress-fill" id="progress-fill"></div>
+          </div>
+          <ul class="steps">
+            <li id="s1" class="active"><span class="step-dot"></span> Tải video</li>
+            <li id="s2"><span class="step-dot"></span> Nhận diện giọng nói (Whisper)</li>
+            <li id="s3"><span class="step-dot"></span> Dịch &amp; tạo giọng đọc tiếng Việt</li>
+            <li id="s4"><span class="step-dot"></span> Render 9:16 + subtitle (FFmpeg)</li>
+          </ul>
+        </div>
+
+        <!-- Done -->
+        <div id="done-area">
+          <div class="done-box">
+            <div class="done-icon">✓</div>
+            <div class="done-text">
+              <strong>Hoàn thành!</strong>
+              <span>Video TikTok đã sẵn sàng</span>
+            </div>
+            <a id="download-link" class="download-btn" download>⬇ Tải về</a>
+          </div>
+        </div>
+
+        <!-- Error -->
+        <div id="error-area">
+          <div class="error-box">
+            <strong>⚠ Lỗi</strong>
+            <pre id="error-text"></pre>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ════ PANEL: TRENDING ════ -->
+    <div id="panel-trending" class="panel">
+
+      <!-- Source tabs + filters -->
+      <div class="trending-toolbar">
+        <div class="source-tabs">
+          <button class="src-tab active" id="src-yt" onclick="setSource('youtube')">▶ YouTube</button>
+          <button class="src-tab" id="src-rd" onclick="setSource('reddit')">🤖 Reddit</button>
+        </div>
+
+        <!-- YouTube filters -->
+        <div id="yt-filters" style="display:flex; gap:8px; flex-wrap:wrap;">
+          <select class="filter-select" id="yt-region" onchange="loadTrending()">
+            <option value="VN">🇻🇳 Việt Nam</option>
+            <option value="US">🇺🇸 Mỹ</option>
+            <option value="JP">🇯🇵 Nhật Bản</option>
+            <option value="KR">🇰🇷 Hàn Quốc</option>
+            <option value="GB">🇬🇧 Anh</option>
+            <option value="TH">🇹🇭 Thái Lan</option>
+            <option value="TW">🇹🇼 Đài Loan</option>
+            <option value="SG">🇸🇬 Singapore</option>
+            <option value="IN">🇮🇳 Ấn Độ</option>
+            <option value="FR">🇫🇷 Pháp</option>
+            <option value="DE">🇩🇪 Đức</option>
+            <option value="BR">🇧🇷 Brazil</option>
+            <option value="AU">🇦🇺 Úc</option>
+            <option value="CA">🇨🇦 Canada</option>
+          </select>
+          <select class="filter-select" id="yt-category" onchange="loadTrending()">
+            <option value="0">🌐 Tất cả</option>
+            <option value="10">🎵 Âm nhạc</option>
+            <option value="17">⚽ Thể thao</option>
+            <option value="20">🎮 Gaming</option>
+            <option value="22">👤 Vlog</option>
+            <option value="23">😂 Hài hước</option>
+            <option value="24">📺 Giải trí</option>
+            <option value="25">📰 Tin tức</option>
+            <option value="26">💄 Phong cách sống</option>
+            <option value="27">🐾 Động vật</option>
+            <option value="28">🔬 Khoa học</option>
+            <option value="1">🎬 Phim & Hoạt hình</option>
+            <option value="2">🚗 Xe cộ</option>
+            <option value="15">🐶 Thú cưng</option>
+            <option value="19">✈️ Du lịch</option>
+          </select>
+        </div>
+
+        <!-- Reddit filters -->
+        <div id="rd-filters" style="display:none; gap:8px; flex-wrap:wrap;">
+          <select class="filter-select" id="rd-sub" onchange="loadTrending()">
+            <option value="videos">r/videos</option>
+            <option value="nextfuckinglevel">r/nextfuckinglevel</option>
+            <option value="interestingasfuck">r/interestingasfuck</option>
+            <option value="oddlysatisfying">r/oddlysatisfying</option>
+            <option value="PublicFreakout">r/PublicFreakout</option>
+            <option value="Unexpected">r/Unexpected</option>
+            <option value="nevertellmetheodds">r/nevertellmetheodds</option>
+            <option value="instant_regret">r/instant_regret</option>
+            <option value="BeAmazed">r/BeAmazed</option>
+            <option value="MadeMeSmile">r/MadeMeSmile</option>
+          </select>
+          <select class="filter-select" id="rd-sort" onchange="loadTrending()">
+            <option value="hot">🔥 Hot</option>
+            <option value="top">👑 Top</option>
+            <option value="rising">📈 Rising</option>
+          </select>
+          <select class="filter-select" id="rd-time" onchange="loadTrending()">
+            <option value="day">Hôm nay</option>
+            <option value="week">Tuần này</option>
+            <option value="month">Tháng này</option>
+            <option value="year">Năm này</option>
+            <option value="all">Mọi thời đại</option>
+          </select>
+        </div>
+
+        <button class="btn-refresh" onclick="loadTrending()">↺ Làm mới</button>
+      </div>
+
+      <!-- YouTube API key notice -->
+      <div class="api-notice" id="api-notice">
+        <p>
+          Tính năng YouTube Trending cần <strong>YouTube Data API v3 key</strong> (miễn phí).<br>
+          Lấy key tại <a href="https://console.cloud.google.com/" target="_blank">Google Cloud Console</a>
+          → Tạo project → Bật YouTube Data API v3 → Tạo API Key.
+        </p>
+        <div class="api-key-row">
+          <input type="text" id="yt-api-key-input" placeholder="AIzaSy..." />
+          <button class="btn-save" onclick="saveApiKey()">Lưu</button>
+        </div>
+      </div>
+
+      <!-- Loading -->
+      <div id="trending-loading">
+        <div class="ld-spinner"></div>
+        Đang tải danh sách trending...
+      </div>
+
+      <!-- Error -->
+      <div id="trending-error"></div>
+
+      <!-- Grid -->
+      <div class="video-grid" id="video-grid"></div>
+
+      <!-- Empty -->
+      <div class="empty-state" id="empty-state" style="display:none;">
+        <div class="es-icon">🎞️</div>
+        <p>Không tìm thấy video YouTube trong kết quả này</p>
+      </div>
+
+    </div><!-- /panel-trending -->
+
+  </div><!-- /container -->
+
+  <script>
+    // ── Tab switching ──────────────────────────────
+    function switchTab(name) {
+      document.querySelectorAll('.panel').forEach(p => p.classList.remove('active'));
+      document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+      document.getElementById('panel-' + name).classList.add('active');
+      event.target.classList.add('active');
+      if (name === 'trending') loadTrending();
+    }
+
+    // ── Process pipeline ───────────────────────────
+    let pollTimer = null;
+    const STEP_IDS = ["s1","s2","s3","s4"];
+    const STEP_PCTS = [20, 45, 70, 90];
+
+    function getStepIndex(t) {
+      t = (t || "").toLowerCase();
+      if (t.includes("tải"))    return 0;
+      if (t.includes("trích"))  return 1;
+      if (t.includes("giọng") || t.includes("việt")) return 2;
+      if (t.includes("render")) return 3;
+      if (t.includes("hoàn"))   return 4;
+      return -1;
+    }
+
+    function updateStepUI(stepText) {
+      const idx = getStepIndex(stepText);
+      STEP_IDS.forEach((id, i) => {
+        const el = document.getElementById(id);
+        el.classList.remove("active","done-step");
+        if      (i < idx) el.classList.add("done-step");
+        else if (i === idx) el.classList.add("active");
+      });
+      const pct = idx >= 0 && idx < STEP_PCTS.length ? STEP_PCTS[idx] : (idx >= 4 ? 100 : 5);
+      document.getElementById("progress-fill").style.width = pct + "%";
+      document.getElementById("step-text").textContent = stepText;
+    }
+
+    // ── Voice loader ───────────────────────────────
+    async function loadVoices() {
+      try {
+        const res = await fetch('/voices');
+        const data = await res.json();
+        const sel = document.getElementById('voice-select');
+        sel.innerHTML = '';
+        (data.voices || []).forEach(v => {
+          const opt = document.createElement('option');
+          opt.value = v.id;
+          opt.textContent = v.label;
+          if (v.default) opt.selected = true;
+          sel.appendChild(opt);
+        });
+      } catch(e) {
+        console.error('Không tải được danh sách giọng:', e);
+      }
+    }
+    loadVoices();
+
+    // ── Gemini key toggle ──────────────────────────
+    function toggleGeminiKey() {
+      const inp = document.getElementById('gemini-key-input');
+      inp.type = inp.type === 'password' ? 'text' : 'password';
+    }
+
+    function saveGeminiKey() {
+      const key = document.getElementById('gemini-key-input').value.trim();
+      if (key) localStorage.setItem('gemini_api_key', key);
+    }
+
+    function getGeminiKey() {
+      const fromInput = document.getElementById('gemini-key-input').value.trim();
+      if (fromInput) return fromInput;
+      return localStorage.getItem('gemini_api_key') || '';
+    }
+
+    // Pre-fill gemini key from localStorage
+    (function() {
+      const saved = localStorage.getItem('gemini_api_key');
+      if (saved) document.getElementById('gemini-key-input').value = saved;
+    })();
+
+    // Auto-save gemini key on change
+    document.addEventListener('DOMContentLoaded', () => {
+      const inp = document.getElementById('gemini-key-input');
+      if (inp) inp.addEventListener('change', saveGeminiKey);
+    });
+
+    async function startJob(url) {
+      const input = url || document.getElementById("url-input").value.trim();
+      if (!input) { alert("Vui lòng nhập URL!"); return; }
+
+      // Fill input box if called from trending
+      document.getElementById("url-input").value = input;
+
+      // Get voice and gemini key
+      const voiceSel = document.getElementById('voice-select');
+      const voice_id = voiceSel ? voiceSel.value : '';
+      const gemini_api_key = getGeminiKey();
+      if (gemini_api_key) saveGeminiKey(); // persist
+
+      // Switch to process tab
+      document.querySelectorAll('.panel').forEach(p => p.classList.remove('active'));
+      document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+      document.getElementById('panel-process').classList.add('active');
+      document.querySelector('.tab').classList.add('active');
+
+      document.getElementById("start-btn").disabled = true;
+      document.getElementById("done-area").style.display = "none";
+      document.getElementById("error-area").style.display = "none";
+      document.getElementById("progress-area").style.display = "block";
+      document.getElementById("progress-fill").style.width = "5%";
+      STEP_IDS.forEach((id,i) => {
+        const el = document.getElementById(id);
+        el.classList.remove("active","done-step");
+        if (i === 0) el.classList.add("active");
+      });
+
+      const res = await fetch("/start", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ url: input, voice_id, gemini_api_key }),
+      });
+      const data = await res.json();
+      if (!data.success) { showError(data.error); return; }
+      pollStatus(data.job_id);
+    }
+
+    function pollStatus(jobId) {
+      if (pollTimer) clearInterval(pollTimer);
+      pollTimer = setInterval(async () => {
+        try {
+          const res = await fetch(`/status/${jobId}`);
+          const job = await res.json();
+          updateStepUI(job.step || "Đang xử lý...");
+          if      (job.status === "done")  { clearInterval(pollTimer); showDone(job.output); }
+          else if (job.status === "error") { clearInterval(pollTimer); showError(job.error); }
+        } catch(e) {}
+      }, 2000);
+    }
+
+    function showDone(filename) {
+      document.getElementById("progress-area").style.display = "none";
+      document.getElementById("done-area").style.display = "block";
+      document.getElementById("download-link").href = `/download/${filename}`;
+      document.getElementById("start-btn").disabled = false;
+      document.getElementById("progress-fill").style.width = "100%";
+    }
+
+    function showError(msg) {
+      document.getElementById("progress-area").style.display = "none";
+      document.getElementById("error-area").style.display = "block";
+      document.getElementById("error-text").textContent = msg || "Lỗi không xác định";
+      document.getElementById("start-btn").disabled = false;
+    }
+
+    // ── Trending ───────────────────────────────────
+    let currentSource = 'youtube';
+
+    function setSource(src) {
+      currentSource = src;
+      document.getElementById('src-yt').classList.toggle('active', src === 'youtube');
+      document.getElementById('src-rd').classList.toggle('active', src === 'reddit');
+      document.getElementById('yt-filters').style.display = src === 'youtube' ? 'flex' : 'none';
+      document.getElementById('rd-filters').style.display = src === 'reddit'  ? 'flex' : 'none';
+      loadTrending();
+    }
+
+    function getYtApiKey() {
+      return localStorage.getItem('yt_api_key') || '';
+    }
+
+    function saveApiKey() {
+      const key = document.getElementById('yt-api-key-input').value.trim();
+      if (!key) return;
+      localStorage.setItem('yt_api_key', key);
+      document.getElementById('api-notice').classList.remove('visible');
+      loadTrending();
+    }
+
+    async function loadTrending() {
+      const grid    = document.getElementById('video-grid');
+      const loading = document.getElementById('trending-loading');
+      const errEl   = document.getElementById('trending-error');
+      const empty   = document.getElementById('empty-state');
+      const notice  = document.getElementById('api-notice');
+
+      grid.innerHTML = '';
+      errEl.style.display = 'none';
+      empty.style.display  = 'none';
+      notice.classList.remove('visible');
+
+      // YouTube needs API key
+      if (currentSource === 'youtube') {
+        const key = getYtApiKey();
+        if (!key) {
+          notice.classList.add('visible');
+          const saved = localStorage.getItem('yt_api_key') || '';
+          document.getElementById('yt-api-key-input').value = saved;
+          return;
+        }
+      }
+
+      loading.style.display = 'block';
+
+      try {
+        let url;
+        if (currentSource === 'youtube') {
+          const region   = document.getElementById('yt-region').value;
+          const category = document.getElementById('yt-category').value;
+          url = `/trending/youtube?region=${region}&category=${category}&key=${encodeURIComponent(getYtApiKey())}`;
+        } else {
+          const sub  = document.getElementById('rd-sub').value;
+          const sort = document.getElementById('rd-sort').value;
+          const t    = document.getElementById('rd-time').value;
+          url = `/trending/reddit?sub=${sub}&sort=${sort}&t=${t}`;
+        }
+
+        const res  = await fetch(url);
+        const data = await res.json();
+        loading.style.display = 'none';
+
+        if (data.error) {
+          errEl.textContent = '⚠ Lỗi: ' + data.error;
+          errEl.style.display = 'block';
+          return;
+        }
+
+        const items = data.items || [];
+        if (!items.length) { empty.style.display = 'block'; return; }
+
+        items.forEach(v => {
+          const card = document.createElement('div');
+          card.className = 'video-card';
+          const srcClass = v.source === 'youtube' ? 'source-youtube' : 'source-reddit';
+          const srcLabel = v.source === 'youtube' ? 'YouTube' : 'Reddit';
+          card.innerHTML = `
+            <div class="thumb-wrap">
+              <img src="${v.thumbnail}" alt="" loading="lazy" onerror="this.style.display='none'">
+              <span class="thumb-source ${srcClass}">${srcLabel}</span>
+              ${v.duration !== '–' ? `<span class="thumb-duration">${v.duration}</span>` : ''}
+            </div>
+            <div class="video-info">
+              <div class="video-title" title="${escHtml(v.title)}">${escHtml(v.title)}</div>
+              <div class="video-meta">
+                <span class="video-channel">${escHtml(v.channel)}</span>
+                <span>${escHtml(v.views)}</span>
+              </div>
+              <button class="process-btn" onclick="startJob('${escHtml(v.url)}')">
+                ▶ Xử lý video này
+              </button>
+            </div>`;
+          grid.appendChild(card);
+        });
+
+      } catch(e) {
+        loading.style.display = 'none';
+        errEl.textContent = '⚠ Không thể tải danh sách: ' + e.message;
+        errEl.style.display = 'block';
+      }
+    }
+
+    function escHtml(s) {
+      return String(s)
+        .replace(/&/g,'&amp;')
+        .replace(/"/g,'&quot;')
+        .replace(/</g,'&lt;')
+        .replace(/>/g,'&gt;');
+    }
+  </script>
+</body>
+</html>
